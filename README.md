@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Turbopack `export * as X from "."` Reproduction
 
-## Getting Started
+This is a minimal reproduction for a Turbopack build error that occurs when using self-referential namespace exports (`export * as X from "."`).
 
-First, run the development server:
+## The Issue
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+When a module uses the pattern `export * as X from "."` to create a namespace export, Turbopack fails during production build with:
+
+```
+Error: Module XXXXX was instantiated because it was required from module YYYYY, but the module factory is not available.
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Steps to Reproduce
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Clone this repository
+2. Install dependencies: `npm install` or `bun install`
+3. Build with Turbopack: `npm run build` or `bun run build`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Expected Behavior
 
-## Learn More
+The build should complete successfully, as it does with Webpack (non-Turbopack builds).
 
-To learn more about Next.js, take a look at the following resources:
+## Actual Behavior
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The build fails with the module instantiation error shown above.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Key Files
 
-## Deploy on Vercel
+- `src/lib/user/index.ts` - Contains the problematic `export * as User from "."` pattern
+- `src/app/api/customer/from-session/route.ts` - API route that imports from the User module
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Workaround
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Replace the `export * as X from "."` pattern with TypeScript namespaces:
+
+```typescript
+// Instead of:
+export * as User from "."
+export function fromSession() { ... }
+
+// Use:
+export namespace User {
+  export function fromSession() { ... }
+}
+```
+
+## Environment
+
+- Next.js: 16.1.1
+- Node.js: 22.x
+- Platform: macOS/Linux
